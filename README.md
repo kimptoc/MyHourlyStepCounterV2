@@ -23,5 +23,6 @@ base64 < ~/.android/debug.keystore | tr -d '\n'
 ```
 
 Save the output as the secret under Settings > Secrets and variables > Actions, then run the CI
-workflow on `main`. Never commit the keystore. Without the secret, CI still builds an APK
-artifact, but with a throwaway key, and publishes no release.
+workflow on `main`. Never commit the keystore. Pull request builds, and any build without
+the secret, still upload an APK artifact, but it has a throwaway key and can't update the installed
+app.

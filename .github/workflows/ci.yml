@@ -34,11 +34,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       # Android only installs an update signed with the same key as the installed app.
-      # Without the secret (e.g. fork PRs) Gradle generates a throwaway key instead.
+      # Only main builds get the key. Others (PRs, other branches) use a throwaway key
+      # that Gradle generates, so code under review never runs with the real one.
       - name: Set up signing key
         id: signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.DEBUG_KEYSTORE_BASE64 || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/android"
           echo "ANDROID_USER_HOME=$RUNNER_TEMP/android" >> "$GITHUB_ENV"
@@ -48,7 +49,7 @@ jobs:
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::DEBUG_KEYSTORE_BASE64 is not set. This APK has a throwaway key, cannot update an installed app, and will not be released."
+            echo "::notice::No signing key (not a main build, or DEBUG_KEYSTORE_BASE64 is not set). This APK has a throwaway key, cannot update an installed app, and will not be released."
           fi
 
       - name: Run unit tests
