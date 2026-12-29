@@ -15,14 +15,15 @@ history. The error usually means the APK was signed with a different key from th
 
 ### Signing key (one-time setup)
 
-CI signs with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` repository secret. Use the
+CI signs with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` secret. Use the
 keystore from the computer that installed the app on the phone, so updates install over it:
 
 ```bash
 base64 < ~/.android/debug.keystore | tr -d '\n'
 ```
 
-Save the output as the secret under Settings > Secrets and variables > Actions, then run the CI
-workflow on `main`. Never commit the keystore. Pull request builds, and any build without
+Under Settings > Environments, create an environment named `release`, limit its deployment branches
+to `main`, and save the output there as an environment secret. Then run the CI workflow on `main`.
+Never commit the keystore. Pull request builds, and any build without
 the secret, still upload an APK artifact, but it has a throwaway key and can't update the installed
 app.

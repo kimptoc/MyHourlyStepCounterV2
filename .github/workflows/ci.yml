@@ -18,6 +18,9 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Holds the signing key. Restrict it to main in the repository settings, so GitHub
+    # refuses the key to other branches even if they edit this workflow.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
     outputs:
       signed: ${{ steps.signing.outputs.signed }}
 
