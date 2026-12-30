@@ -12,18 +12,36 @@ fail() {
   exit 1
 }
 
+# Logs are read in full before matching: piping into `grep -q` under pipefail can turn a match
+# into a failure when adb gets SIGPIPE.
 check_healthy() {
-  if adb logcat -b crash -d | grep -q "$pkg"; then fail "App crashed: $1"; fi
-  if adb logcat -d | grep -E 'NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|AbstractMethodError' | grep -q "$pkg"; then
+  local crashes log
+  crashes=$(adb logcat -b crash -d)
+  if grep -qF "$pkg" <<< "$crashes"; then fail "App crashed: $1"; fi
+  pid=$(adb shell pidof "$pkg" | tr -d '\r') || true
+  [ -n "$pid" ] || fail "App is not running: $1"
+  log=$(adb logcat -d --pid="$pid")
+  if grep -qE 'NoClassDefFoundError|ClassNotFoundException|NoSuchMethodError|NoSuchFieldError|AbstractMethodError' <<< "$log"; then
     fail "Code missing from the APK: $1"
   fi
-  adb shell pidof "$pkg" > /dev/null || fail "App is not running: $1"
   echo "OK: $1"
 }
 
+wait_for_log() {
+  local log
+  for _ in $(seq 15); do
+    log=$(adb logcat -d -s "$1")
+    if grep -qF "$2" <<< "$log"; then echo "OK: logged \"$2\""; return; fi
+    sleep 2
+  done
+  fail "Never logged \"$2\""
+}
+
 wait_for_service() {
+  local services
   for _ in $(seq 45); do
-    if adb shell dumpsys activity services "$pkg" | grep -q "isForeground=true"; then return; fi
+    services=$(adb shell dumpsys activity services "$pkg") || true
+    if grep -qF "isForeground=true" <<< "$services"; then return; fi
     sleep 2
   done
   fail "Foreground service did not start: $1"
@@ -35,6 +53,9 @@ become_root() {
 }
 
 become_root
+# Reminders are only sent between 8am and 10pm, so pin the clock to midday.
+adb shell settings put global auto_time 0
+adb shell "date $(date +%m%d)1220"
 adb logcat -c
 adb install -g "$apk"
 
@@ -45,7 +66,8 @@ check_healthy "launch"
 
 adb shell am broadcast -n "$pkg/.notifications.HourBoundaryReceiver" -a "$pkg.ACTION_HOUR_BOUNDARY"
 adb shell am broadcast -n "$pkg/.notifications.StepReminderReceiver" -a "$pkg.ACTION_STEP_REMINDER"
-sleep 10
+wait_for_log HourBoundary "Started foreground service for"
+wait_for_log StepReminder "First: Sent reminder notification"
 check_healthy "hour change and reminder"
 
 adb reboot
