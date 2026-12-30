@@ -55,6 +55,14 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true  // Required for Robolectric
+            all {
+                // Robolectric downloads its Android jars itself. Google's Maven Central mirror
+                // is used because Maven Central has refused these downloads on GitHub's runners.
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2"
+                )
+            }
         }
     }
 }

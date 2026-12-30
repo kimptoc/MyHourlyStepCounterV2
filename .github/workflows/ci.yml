@@ -36,6 +36,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # About 300 MB that Robolectric fetches during the tests, outside Gradle's own cache.
+      - name: Cache Robolectric's Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       # Android only installs an update signed with the same key as the installed app.
       # Only main builds get the key. Others (PRs, other branches) use a throwaway key
       # that Gradle generates, so code under review never runs with the real one.
