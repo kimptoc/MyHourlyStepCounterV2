@@ -1,12 +1,15 @@
 package com.example.myhourlystepcounterv2.worker
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
+import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
+import com.example.myhourlystepcounterv2.PermissionHelper
 import com.example.myhourlystepcounterv2.data.StepPreferences
 import com.example.myhourlystepcounterv2.notifications.NotificationHelper
 import kotlinx.coroutines.runBlocking
@@ -62,7 +65,7 @@ class TrackingStallMonitorTest {
         monitor.warnIfStalled(at(16))
         val text = warning()?.extras?.getString(NotificationCompat.EXTRA_TEXT)
         assertNotNull(text)
-        assertTrue(text!!, text.contains("2:00") || text.contains("14:00"))
+        assertTrue(text!!, text.contains(DateUtils.formatDateTime(context, at(14), DateUtils.FORMAT_SHOW_TIME)))
     }
 
     @Test
@@ -117,6 +120,32 @@ class TrackingStallMonitorTest {
     }
 
     @Test
+    fun warningThatCouldNotBeShown_isRetriedAtTheNextCheck() = runTest {
+        seed(at(9))
+        notifications.setNotificationsEnabled(false)
+        monitor.warnIfStalled(at(11))
+        NotificationHelper.cancelTrackingStoppedNotification(context)
+
+        notifications.setNotificationsEnabled(true)
+        monitor.warnIfStalled(at(11, 15))
+        assertNotNull(warning())
+    }
+
+    @Test
+    fun clockMovedBack_leavesWarningAlone() = runTest {
+        seed(at(9))
+        monitor.warnIfStalled(at(11))
+        monitor.warnIfStalled(at(8))
+        assertNotNull(warning())
+        assertFalse(TrackingStallMonitor.hasNothingToRecord(1000, 1000, lastSnapshot = at(12), now = at(11)))
+    }
+
+    @Test
+    fun appAsksForNotificationPermission() {
+        assertTrue(Manifest.permission.POST_NOTIFICATIONS in PermissionHelper.getRequiredPermissions())
+    }
+
+    @Test
     fun counterNotStartedAfterReboot_isNotAStall() {
         assertTrue(TrackingStallMonitor.hasNothingToRecord(0, 0, lastSnapshot = 0, now = at(12)))
         assertFalse(TrackingStallMonitor.hasNothingToRecord(500, 0, lastSnapshot = 0, now = at(12)))
@@ -138,6 +167,7 @@ class TrackingStallMonitorTest {
         seed(at(13))
         preferences.savePermanentNotificationEnabled(false)
         NotificationHelper.sendTrackingStoppedNotification(context, at(13))
+        assertNotNull(warning())
         val worker = TestListenableWorkerBuilder<HourBoundaryCheckWorker>(context).build()
 
         assertEquals(ListenableWorker.Result.success(), worker.doWork())

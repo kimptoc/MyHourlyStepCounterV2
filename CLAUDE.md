@@ -89,7 +89,7 @@ The app uses **MVVM architecture with Repository pattern** in a single-activity 
 ### Presentation Layer (UI)
 1. **MainActivity.kt:** Entry point that handles:
    - Edge-to-edge rendering setup
-   - Runtime permission requests (ACTIVITY_RECOGNITION)
+   - Runtime permission requests (ACTIVITY_RECOGNITION, POST_NOTIFICATIONS)
    - ViewModel initialization via factory
    - onResume() hook to refresh step counts when returning from other apps
    - Manages foreground service based on user preferences

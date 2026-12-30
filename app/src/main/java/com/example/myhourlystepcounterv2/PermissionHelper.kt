@@ -18,11 +18,15 @@ object PermissionHelper {
         }
     }
 
+    /** Notifications start switched off on Android 13+ until the user allows them. */
     fun getRequiredPermissions(): Array<String> {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            arrayOf(Manifest.permission.ACTIVITY_RECOGNITION)
-        } else {
-            emptyArray()
+        val permissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            permissions += Manifest.permission.ACTIVITY_RECOGNITION
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions += Manifest.permission.POST_NOTIFICATIONS
+        }
+        return permissions.toTypedArray()
     }
 }

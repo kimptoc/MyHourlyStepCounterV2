@@ -406,6 +406,26 @@ class StepPreferences(private val context: Context) {
         return parseSnapshots(raw)
     }
 
+    /** The fields the stall check compares, read together so a boundary closing midway can't mix hours. */
+    data class TrackingState(
+        val currentHour: Long,
+        val hourBaseline: Int,
+        val deviceTotal: Int,
+        val lastSnapshot: Long,
+        val lastWarning: Long
+    )
+
+    suspend fun getTrackingState(): TrackingState {
+        val prefs = context.dataStore.data.first()
+        return TrackingState(
+            currentHour = prefs[CURRENT_HOUR_TIMESTAMP] ?: 0,
+            hourBaseline = prefs[HOUR_START_STEP_COUNT] ?: 0,
+            deviceTotal = prefs[TOTAL_STEPS_DEVICE] ?: 0,
+            lastSnapshot = parseSnapshots(prefs[DEVICE_TOTAL_SNAPSHOTS] ?: "[]").maxOfOrNull { it.timestamp } ?: 0,
+            lastWarning = prefs[LAST_TRACKING_WARNING_TIME] ?: 0
+        )
+    }
+
     suspend fun saveHourSourcePath(hourTimestamp: Long, sourcePath: String) {
         context.dataStore.edit { prefs ->
             val obj = try {

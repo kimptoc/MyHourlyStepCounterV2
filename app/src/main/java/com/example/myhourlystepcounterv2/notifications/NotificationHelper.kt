@@ -144,8 +144,11 @@ object NotificationHelper {
         notificationManager.notify(ACHIEVEMENT_NOTIFICATION_ID, notification)
     }
 
-    /** @param stoppedHour start of the hour that was in progress when hours stopped being saved */
-    fun sendTrackingStoppedNotification(context: Context, stoppedHour: Long) {
+    /**
+     * @param stoppedHour start of the hour that was in progress when hours stopped being saved
+     * @return false if the user has notifications switched off, so nothing was shown
+     */
+    fun sendTrackingStoppedNotification(context: Context, stoppedHour: Long): Boolean {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.createNotificationChannel(
             NotificationChannel(
@@ -184,6 +187,7 @@ object NotificationHelper {
             .setAutoCancel(true)
             .build()
         notificationManager.notify(TRACKING_STOPPED_NOTIFICATION_ID, notification)
+        return notificationManager.areNotificationsEnabled()
     }
 
     fun cancelTrackingStoppedNotification(context: Context) {

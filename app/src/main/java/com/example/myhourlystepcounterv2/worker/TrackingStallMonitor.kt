@@ -39,7 +39,7 @@ internal class TrackingStallMonitor(
          */
         fun hasNothingToRecord(deviceTotal: Int, hourBaseline: Int, lastSnapshot: Long, now: Long): Boolean {
             if (deviceTotal <= 0 && hourBaseline <= 0) return true
-            return deviceTotal <= hourBaseline && now - lastSnapshot <= SNAPSHOT_FRESH_MS
+            return deviceTotal <= hourBaseline && lastSnapshot in (now - SNAPSHOT_FRESH_MS)..now
         }
 
         /** Same hours as the step reminders, so a stall overnight is reported in the morning. */
@@ -58,8 +58,11 @@ internal class TrackingStallMonitor(
     }
 
     suspend fun warnIfStalled(now: Long = System.currentTimeMillis()) {
-        val savedHour = preferences.currentHourTimestamp.first()
-        val lastWarning = preferences.lastTrackingWarningTime.first()
+        val state = preferences.getTrackingState()
+        val savedHour = state.currentHour
+        val lastWarning = state.lastWarning
+        // The clock was moved back: this says nothing about tracking either way.
+        if (savedHour > now) return
 
         if (!isHourOverdue(savedHour, now)) {
             NotificationHelper.cancelTrackingStoppedNotification(context)
@@ -67,12 +70,7 @@ internal class TrackingStallMonitor(
             return
         }
 
-        val nothingToRecord = hasNothingToRecord(
-            deviceTotal = preferences.totalStepsDevice.first(),
-            hourBaseline = preferences.hourStartStepCount.first(),
-            lastSnapshot = preferences.getDeviceTotalSnapshots().maxOfOrNull { it.timestamp } ?: 0,
-            now = now
-        )
+        val nothingToRecord = hasNothingToRecord(state.deviceTotal, state.hourBaseline, state.lastSnapshot, now)
         android.util.Log.e(
             "TrackingStallMonitor",
             "Hours are not being closed: saved=${java.util.Date(savedHour)}, now=${java.util.Date(now)}, " +
@@ -83,7 +81,9 @@ internal class TrackingStallMonitor(
         if (lastWarning in (now - REPEAT_WARNING_MS + 1)..now) return
 
         // Notify before saving: storage that no longer accepts writes is itself a likely cause.
-        NotificationHelper.sendTrackingStoppedNotification(context, savedHour)
-        preferences.saveLastTrackingWarningTime(now)
+        // If it could not be shown, leave the repeat timer alone so the next check tries again.
+        if (NotificationHelper.sendTrackingStoppedNotification(context, savedHour)) {
+            preferences.saveLastTrackingWarningTime(now)
+        }
     }
 }
