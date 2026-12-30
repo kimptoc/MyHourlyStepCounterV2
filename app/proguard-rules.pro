@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Shrink and optimize, but keep real names so logcat and crash stack traces stay readable.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

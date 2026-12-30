@@ -61,15 +61,15 @@ jobs:
       - name: Run lint
         run: ./gradlew lint
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Build release APK
+        run: ./gradlew assembleRelease
 
       - name: Verify APK signature
         env:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           mkdir -p apk
-          cp app/build/outputs/apk/debug/app-debug.apk apk/stepcounter.apk
+          cp app/build/outputs/apk/release/app-release.apk apk/stepcounter.apk
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs apk/stepcounter.apk | tee certs.txt
           if [ "$SIGNED" = true ]; then
@@ -106,8 +106,41 @@ jobs:
           name: lint-results
           path: app/build/reports/lint-results-debug.html
 
-  release-apk:
+  # Unit tests run on code R8 hasn't touched, so run the APK itself before releasing it.
+  smoke-test:
     needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          pattern: stepcounter-apk*
+          path: apk
+          merge-multiple: true
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and run the APK on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: .github/smoke-test.sh apk/stepcounter.apk
+
+  release-apk:
+    needs: [build-and-test, smoke-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build-and-test.outputs.signed == 'true'
     runs-on: ubuntu-latest
     permissions:

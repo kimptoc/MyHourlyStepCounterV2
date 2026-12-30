@@ -178,7 +178,7 @@ The app uses **MVVM architecture with Repository pattern** in a single-activity 
 ### Build the App
 ```bash
 ./gradlew assembleDebug      # Build debug APK
-./gradlew assembleRelease    # Build release APK (requires signing config)
+./gradlew assembleRelease    # Build shrunk release APK (R8, signed with the debug key)
 ./gradlew build              # Full build with all checks
 ```
 
