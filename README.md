@@ -15,7 +15,7 @@ history. The error usually means the APK was signed with a different key from th
 
 ### Signing key (one-time setup)
 
-CI signs with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` secret. Use the
+CI publishes the release build, with unused code removed, and signs it with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` secret. Use the
 keystore from the computer that installed the app on the phone, so updates install over it:
 
 ```bash

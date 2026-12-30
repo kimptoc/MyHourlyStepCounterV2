@@ -61,15 +61,15 @@ jobs:
       - name: Run lint
         run: ./gradlew lint
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Build release APK
+        run: ./gradlew assembleRelease
 
       - name: Verify APK signature
         env:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
           mkdir -p apk
-          cp app/build/outputs/apk/debug/app-debug.apk apk/stepcounter.apk
+          cp app/build/outputs/apk/release/app-release.apk apk/stepcounter.apk
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs apk/stepcounter.apk | tee certs.txt
           if [ "$SIGNED" = true ]; then
