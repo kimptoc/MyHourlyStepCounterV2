@@ -9,7 +9,6 @@ import androidx.work.WorkerParameters
 import com.example.myhourlystepcounterv2.data.StepPreferences
 import com.example.myhourlystepcounterv2.notifications.NotificationHelper
 import com.example.myhourlystepcounterv2.services.StepCounterForegroundService
-import com.example.myhourlystepcounterv2.worker.WorkManagerScheduler
 import com.example.myhourlystepcounterv2.data.StepDatabase
 import com.example.myhourlystepcounterv2.data.StepRepository
 import kotlinx.coroutines.flow.first
@@ -54,15 +53,13 @@ class HourBoundaryCheckWorker(
                 android.util.Log.i("HourBoundaryCheckWorker", "Started foreground service for boundary check")
             } catch (e: ForegroundServiceStartNotAllowedException) {
                 android.util.Log.e("HourBoundaryCheckWorker", "FG service start not allowed", e)
-                // Before rescheduling, which cancels this run if it is itself the one-off check
                 warnIfStalled(stallMonitor)
-                WorkManagerScheduler.scheduleHourBoundaryCheckOnce(applicationContext)
+                // Only retry(), which backs off. Enqueuing the one-off check from here would
+                // replace itself with no delay and spin for as long as the start is refused.
                 return Result.retry()
             } catch (e: IllegalStateException) {
                 android.util.Log.e("HourBoundaryCheckWorker", "FG service start failed", e)
-                // Before rescheduling, which cancels this run if it is itself the one-off check
                 warnIfStalled(stallMonitor)
-                WorkManagerScheduler.scheduleHourBoundaryCheckOnce(applicationContext)
                 return Result.retry()
             }
 
