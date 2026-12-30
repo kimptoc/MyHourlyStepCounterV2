@@ -90,7 +90,7 @@ for waited in $(seq 0 30); do
   sleep 1
 done
 echo "Step permission on disk after ${waited}s: $saved"
-adb shell sync
+# TEMPORARY: sync left out as a control, to see whether it is what keeps the permission.
 
 adb reboot
 adb wait-for-device
