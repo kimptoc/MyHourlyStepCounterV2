@@ -15,7 +15,10 @@ history. The error usually means the APK was signed with a different key from th
 
 ### Signing key (one-time setup)
 
-CI publishes the release build, with unused code removed, and signs it with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` secret. Use the
+CI publishes the release build, with unused code removed, after checking that it runs on an emulator.
+It is signed with the debug keystore held in the `DEBUG_KEYSTORE_BASE64` secret. That is deliberate:
+Android only installs an update signed with the same key, so treat this keystore as the app's real
+signing key. It suits installing on your own phone, not publishing to an app store. Use the
 keystore from the computer that installed the app on the phone, so updates install over it:
 
 ```bash
