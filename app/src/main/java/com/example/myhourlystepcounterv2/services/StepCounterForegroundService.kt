@@ -1624,7 +1624,8 @@ class StepCounterForegroundService : android.app.Service() {
                             "💀 Hour boundary loop failed $maxRestarts times - GIVING UP. Service needs restart."
                         )
                         hourBoundaryLoopActive = false
-                        // TODO: Consider sending notification to user about critical failure
+                        // No user warning from here: the alarm-driven check may still be closing hours
+                        // without this loop. TrackingStallMonitor warns if hours really stop closing.
                     }
                 )
                 android.util.Log.i("StepCounterFGSvc", "Hour boundary loop stopped normally")

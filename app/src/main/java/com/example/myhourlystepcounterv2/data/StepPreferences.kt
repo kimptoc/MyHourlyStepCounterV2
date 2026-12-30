@@ -61,6 +61,9 @@ class StepPreferences(private val context: Context) {
         // User-configurable hourly step goal (used for reminders, progress ring, and history markers)
         val HOURLY_STEP_GOAL = intPreferencesKey("hourly_step_goal")
 
+        // When the user was last warned that hourly tracking stopped; 0 once it recovers
+        val LAST_TRACKING_WARNING_TIME = longPreferencesKey("last_tracking_warning_time")
+
         // User-configurable reminder offsets: minutes before the end of the hour
         val FIRST_REMINDER_MINUTES_BEFORE = intPreferencesKey("first_reminder_minutes_before")
         val SECOND_REMINDER_MINUTES_BEFORE = intPreferencesKey("second_reminder_minutes_before")
@@ -91,6 +94,10 @@ class StepPreferences(private val context: Context) {
 
     val totalStepsDevice: Flow<Int> = context.dataStore.data
         .map { preferences -> preferences[TOTAL_STEPS_DEVICE] ?: 0 }
+        .distinctUntilChanged()
+
+    val lastTrackingWarningTime: Flow<Long> = context.dataStore.data
+        .map { preferences -> preferences[LAST_TRACKING_WARNING_TIME] ?: 0 }
         .distinctUntilChanged()
 
     val lastStartOfDay: Flow<Long> = context.dataStore.data
@@ -345,6 +352,10 @@ class StepPreferences(private val context: Context) {
         }
     }
 
+    suspend fun saveLastTrackingWarningTime(timestamp: Long) {
+        context.dataStore.edit { it[LAST_TRACKING_WARNING_TIME] = timestamp }
+    }
+
     suspend fun clearAll() {
         context.dataStore.edit { it.clear() }
     }
@@ -393,6 +404,26 @@ class StepPreferences(private val context: Context) {
     suspend fun getDeviceTotalSnapshots(): List<DeviceTotalSnapshot> {
         val raw = context.dataStore.data.map { it[DEVICE_TOTAL_SNAPSHOTS] ?: "[]" }.first()
         return parseSnapshots(raw)
+    }
+
+    /** The fields the stall check compares, read together so a boundary closing midway can't mix hours. */
+    data class TrackingState(
+        val currentHour: Long,
+        val hourBaseline: Int,
+        val deviceTotal: Int,
+        val lastSnapshot: Long,
+        val lastWarning: Long
+    )
+
+    suspend fun getTrackingState(): TrackingState {
+        val prefs = context.dataStore.data.first()
+        return TrackingState(
+            currentHour = prefs[CURRENT_HOUR_TIMESTAMP] ?: 0,
+            hourBaseline = prefs[HOUR_START_STEP_COUNT] ?: 0,
+            deviceTotal = prefs[TOTAL_STEPS_DEVICE] ?: 0,
+            lastSnapshot = parseSnapshots(prefs[DEVICE_TOTAL_SNAPSHOTS] ?: "[]").maxOfOrNull { it.timestamp } ?: 0,
+            lastWarning = prefs[LAST_TRACKING_WARNING_TIME] ?: 0
+        )
     }
 
     suspend fun saveHourSourcePath(hourTimestamp: Long, sourcePath: String) {
