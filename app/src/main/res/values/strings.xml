@@ -27,6 +27,12 @@
     <string name="second_reminder_notification_title">⚠️ Final %1$d-minute warning</string>
     <string name="second_reminder_notification_text">Only %1$d steps this hour. Final %3$d minutes to hit %2$d!</string>
 
+    <!-- Tracking-stopped warning strings -->
+    <string name="tracking_stopped_channel_name">Tracking problems</string>
+    <string name="tracking_stopped_channel_description">Warns you when your steps have stopped being recorded each hour.</string>
+    <string name="tracking_stopped_notification_title">Hourly tracking has stopped</string>
+    <string name="tracking_stopped_notification_text">Nothing has been saved for the hours since %1$s. Tap to open StepNudge and restart tracking. If this warning comes back, restart your phone.</string>
+
     <!-- Achievement notification strings -->
     <string name="achievement_notification_title">Goal achieved! 🎉</string>
     <string name="achievement_notification_text">Great job! You reached %1$d steps this hour after the reminder!</string>

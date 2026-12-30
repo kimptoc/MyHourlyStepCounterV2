@@ -61,6 +61,9 @@ class StepPreferences(private val context: Context) {
         // User-configurable hourly step goal (used for reminders, progress ring, and history markers)
         val HOURLY_STEP_GOAL = intPreferencesKey("hourly_step_goal")
 
+        // When the user was last warned that hourly tracking stopped; 0 once it recovers
+        val LAST_TRACKING_WARNING_TIME = longPreferencesKey("last_tracking_warning_time")
+
         // User-configurable reminder offsets: minutes before the end of the hour
         val FIRST_REMINDER_MINUTES_BEFORE = intPreferencesKey("first_reminder_minutes_before")
         val SECOND_REMINDER_MINUTES_BEFORE = intPreferencesKey("second_reminder_minutes_before")
@@ -91,6 +94,10 @@ class StepPreferences(private val context: Context) {
 
     val totalStepsDevice: Flow<Int> = context.dataStore.data
         .map { preferences -> preferences[TOTAL_STEPS_DEVICE] ?: 0 }
+        .distinctUntilChanged()
+
+    val lastTrackingWarningTime: Flow<Long> = context.dataStore.data
+        .map { preferences -> preferences[LAST_TRACKING_WARNING_TIME] ?: 0 }
         .distinctUntilChanged()
 
     val lastStartOfDay: Flow<Long> = context.dataStore.data
@@ -343,6 +350,10 @@ class StepPreferences(private val context: Context) {
                 this[LAST_PROCESSED_BOUNDARY_TIMESTAMP] = timestamp
             }
         }
+    }
+
+    suspend fun saveLastTrackingWarningTime(timestamp: Long) {
+        context.dataStore.edit { it[LAST_TRACKING_WARNING_TIME] = timestamp }
     }
 
     suspend fun clearAll() {

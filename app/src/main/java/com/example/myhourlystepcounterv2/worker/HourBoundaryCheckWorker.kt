@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.myhourlystepcounterv2.data.StepPreferences
+import com.example.myhourlystepcounterv2.notifications.NotificationHelper
 import com.example.myhourlystepcounterv2.services.StepCounterForegroundService
 import com.example.myhourlystepcounterv2.worker.WorkManagerScheduler
 import com.example.myhourlystepcounterv2.data.StepDatabase
@@ -16,7 +17,8 @@ import kotlinx.coroutines.flow.first
 /**
  * WorkManager job that runs periodically to check for missed hour boundaries.
  * This serves as a backup to the foreground service and AlarmManager to ensure
- * that hour boundaries are processed even if those systems fail.
+ * that hour boundaries are processed even if those systems fail, and warns the user when
+ * hours have stopped being closed altogether (see [TrackingStallMonitor]).
  */
 class HourBoundaryCheckWorker(
     context: Context,
@@ -41,22 +43,32 @@ class HourBoundaryCheckWorker(
             val enabled = preferences.permanentNotificationEnabled.first()
             if (!enabled) {
                 android.util.Log.w("HourBoundaryCheckWorker", "Permanent notification disabled; skipping service start")
+                NotificationHelper.cancelTrackingStoppedNotification(applicationContext)
                 return Result.success()
             }
 
+            val stallMonitor = TrackingStallMonitor(applicationContext, preferences)
             val svcIntent = Intent(applicationContext, StepCounterForegroundService::class.java)
             try {
                 ContextCompat.startForegroundService(applicationContext, svcIntent)
                 android.util.Log.i("HourBoundaryCheckWorker", "Started foreground service for boundary check")
             } catch (e: ForegroundServiceStartNotAllowedException) {
                 android.util.Log.e("HourBoundaryCheckWorker", "FG service start not allowed", e)
+                // Before rescheduling, which cancels this run if it is itself the one-off check
+                warnIfStalled(stallMonitor)
                 WorkManagerScheduler.scheduleHourBoundaryCheckOnce(applicationContext)
                 return Result.retry()
             } catch (e: IllegalStateException) {
                 android.util.Log.e("HourBoundaryCheckWorker", "FG service start failed", e)
+                // Before rescheduling, which cancels this run if it is itself the one-off check
+                warnIfStalled(stallMonitor)
                 WorkManagerScheduler.scheduleHourBoundaryCheckOnce(applicationContext)
                 return Result.retry()
             }
+
+            // The service may only just have been woken, so let it close any overdue hours first
+            stallMonitor.awaitRecovery()
+            warnIfStalled(stallMonitor)
 
             Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -66,6 +78,16 @@ class HourBoundaryCheckWorker(
         } catch (e: Exception) {
             android.util.Log.e("HourBoundaryCheckWorker", "Error checking for missed hour boundaries", e)
             Result.retry()
+        }
+    }
+
+    private suspend fun warnIfStalled(stallMonitor: TrackingStallMonitor) {
+        try {
+            stallMonitor.warnIfStalled()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("HourBoundaryCheckWorker", "Tracking stall check failed", e)
         }
     }
 

@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import com.example.myhourlystepcounterv2.MainActivity
 import com.example.myhourlystepcounterv2.R
@@ -18,6 +19,8 @@ object NotificationHelper {
     private const val NOTIFICATION_ID = 100
     private const val URGENT_NOTIFICATION_ID = 102
     private const val ACHIEVEMENT_NOTIFICATION_ID = 101
+    internal const val TRACKING_STOPPED_CHANNEL_ID = "tracking_stopped_channel"
+    internal const val TRACKING_STOPPED_NOTIFICATION_ID = 103
 
     fun sendStepReminderNotification(context: Context, currentSteps: Int, goal: Int = StepTrackerConfig.STEP_REMINDER_THRESHOLD) {
         createReminderNotificationChannel(context)
@@ -139,6 +142,53 @@ object NotificationHelper {
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(ACHIEVEMENT_NOTIFICATION_ID, notification)
+    }
+
+    /** @param stoppedHour start of the hour that was in progress when hours stopped being saved */
+    fun sendTrackingStoppedNotification(context: Context, stoppedHour: Long) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                TRACKING_STOPPED_CHANNEL_ID,
+                context.getString(R.string.tracking_stopped_channel_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.tracking_stopped_channel_description)
+            }
+        )
+
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            3, // Different request code
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val timeFormat = DateUtils.FORMAT_SHOW_TIME or
+            if (DateUtils.isToday(stoppedHour)) 0 else DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE
+        val text = context.getString(
+            R.string.tracking_stopped_notification_text,
+            DateUtils.formatDateTime(context, stoppedHour, timeFormat)
+        )
+
+        val notification = NotificationCompat.Builder(context, TRACKING_STOPPED_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(context.getString(R.string.tracking_stopped_notification_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        notificationManager.notify(TRACKING_STOPPED_NOTIFICATION_ID, notification)
+    }
+
+    fun cancelTrackingStoppedNotification(context: Context) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(TRACKING_STOPPED_NOTIFICATION_ID)
     }
 
     private fun createReminderNotificationChannel(context: Context) {

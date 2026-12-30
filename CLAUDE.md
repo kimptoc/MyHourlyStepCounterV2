@@ -160,6 +160,7 @@ The app uses **MVVM architecture with Repository pattern** in a single-activity 
    - **StepCounterWorker:** Background job for periodic cleanup tasks (database maintenance)
    - **WorkManagerScheduler:** Configures periodic work requests
    - Handles edge cases: permission denied, sensor reset, stale timestamps
+   - **TrackingStallMonitor:** Run by `HourBoundaryCheckWorker` every 15 minutes; posts a "Hourly tracking has stopped" notification when no hour has been closed for two hour changes (8am-10pm, at most every 6 hours). It checks the saved hour rather than loop crashes, because `HourBoundaryCloser` catches its own errors and the alarms can close hours without the loop
 
 12. **Broadcast Receivers:**
    - **BootReceiver:** Restarts services and schedules alarms after device reboot
