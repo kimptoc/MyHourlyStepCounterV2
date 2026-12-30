@@ -8,6 +8,7 @@ pkg=com.example.myhourlystepcounterv2
 
 fail() {
   echo "::error::$1"
+  adb logcat -d -s BootReceiver StepCounterFGSvc | head -40 || true
   adb logcat -d | grep -E "AndroidRuntime|$pkg|StepCounter|HourBoundary|BootReceiver" | tail -150 || true
   exit 1
 }
@@ -76,3 +77,7 @@ until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]
 become_root
 wait_for_service "reboot"
 check_healthy "reboot"
+# A refused service start must back off. Retrying in a tight loop starves the phone after a reboot.
+refused=$(adb logcat -d -s HourBoundaryCheckWorker | grep -c "FG service start not allowed$" || true)
+[ "$refused" -le 10 ] || fail "Service start refused $refused times: the background check is looping"
+echo "OK: service start refused $refused times"

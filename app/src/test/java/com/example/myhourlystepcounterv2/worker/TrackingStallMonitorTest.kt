@@ -1,14 +1,20 @@
 package com.example.myhourlystepcounterv2.worker
 
 import android.Manifest
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
+import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.example.myhourlystepcounterv2.PermissionHelper
 import com.example.myhourlystepcounterv2.data.StepPreferences
 import com.example.myhourlystepcounterv2.notifications.NotificationHelper
@@ -159,6 +165,25 @@ class TrackingStallMonitorTest {
 
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
         assertNotNull(warning())
+    }
+
+    @Test
+    fun worker_backsOffInsteadOfRequeuingItself_whenServiceStartIsRefused() = runTest {
+        SystemClock.setCurrentTimeMillis(at(16, 5))
+        seed(at(13))
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        val refusing = object : ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+            override fun startForegroundService(service: Intent): ComponentName =
+                throw ForegroundServiceStartNotAllowedException("refused")
+        }
+        val worker = TestListenableWorkerBuilder<HourBoundaryCheckWorker>(refusing).build()
+
+        assertEquals(ListenableWorker.Result.retry(), worker.doWork())
+        assertNotNull(warning())
+        assertTrue(
+            WorkManager.getInstance(context).getWorkInfosForUniqueWork("hour_boundary_check_once").get().isEmpty()
+        )
     }
 
     @Test
