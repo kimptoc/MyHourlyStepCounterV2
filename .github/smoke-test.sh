@@ -16,10 +16,11 @@ fail() {
   exit 1
 }
 
-# The step permission as Android has saved it for the next boot. Needs root.
+# The step permission as Android has saved it for the next boot. Needs root. The file is a
+# single line covering every app, so split it into one tag per line first.
 saved_grant() {
   adb shell cat /data/misc_de/0/apexdata/com.android.permission/runtime-permissions.xml 2>/dev/null |
-    tr -d '\r' | sed -n "/<package name=\"$pkg\"/,/<\/package>/p" | grep ACTIVITY_RECOGNITION || true
+    tr -d '\r' | sed 's/></>\n</g' | sed -n "/<package name=\"$pkg\"/,/<\/package>/p" | grep ACTIVITY_RECOGNITION || true
 }
 
 # Logs are read in full before matching: piping into `grep -q` under pipefail can turn a match
@@ -85,9 +86,10 @@ check_healthy "hour change and reminder"
 for waited in $(seq 0 30); do
   saved=$(saved_grant)
   if grep -qF 'granted="true"' <<< "$saved"; then break; fi
+  [ "$waited" -lt 30 ] || fail "Android did not save the step permission within 30s of the tests: ${saved:-not found}"
   sleep 1
 done
-echo "Step permission on disk after ${waited}s: ${saved:-not found}"
+echo "Step permission on disk after ${waited}s: $saved"
 adb shell sync
 
 adb reboot
