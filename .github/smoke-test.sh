@@ -8,9 +8,19 @@ pkg=com.example.myhourlystepcounterv2
 
 fail() {
   echo "::error::$1"
+  echo "Permissions now:"
+  adb shell dumpsys package "$pkg" | grep "granted=" || true
+  echo "Step permission saved on disk: $(saved_grant)"
   adb logcat -d -s BootReceiver StepCounterFGSvc | head -40 || true
   adb logcat -d | grep -E "AndroidRuntime|$pkg|StepCounter|HourBoundary|BootReceiver" | tail -150 || true
   exit 1
+}
+
+# The step permission as Android has saved it for the next boot. Needs root. The file is a
+# single line covering every app, so split it into one tag per line first.
+saved_grant() {
+  adb shell cat /data/misc_de/0/apexdata/com.android.permission/runtime-permissions.xml 2>/dev/null |
+    tr -d '\r' | sed 's/></>\n</g' | sed -n "/<package name=\"$pkg\"/,/<\/package>/p" | grep ACTIVITY_RECOGNITION || true
 }
 
 # Logs are read in full before matching: piping into `grep -q` under pipefail can turn a match
@@ -71,10 +81,22 @@ wait_for_log HourBoundary "Started foreground service for"
 wait_for_log StepReminder "First: Sent reminder notification"
 check_healthy "hour change and reminder"
 
+# Android saves permission grants in the background. The emulator has come back up without the
+# step permission, which stops the service starting, so wait until the grant is on disk.
+for waited in $(seq 0 30); do
+  saved=$(saved_grant)
+  if grep -qF 'granted="true"' <<< "$saved"; then break; fi
+  [ "$waited" -lt 30 ] || fail "Android did not save the step permission within 30s of the tests: ${saved:-not found}"
+  sleep 1
+done
+echo "Step permission on disk after ${waited}s: $saved"
+adb shell sync
+
 adb reboot
 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
 become_root
+echo "Step permission on disk after reboot: $(saved_grant)"
 wait_for_service "reboot"
 check_healthy "reboot"
 # A refused service start must back off. Retrying in a tight loop starves the phone after a reboot.
